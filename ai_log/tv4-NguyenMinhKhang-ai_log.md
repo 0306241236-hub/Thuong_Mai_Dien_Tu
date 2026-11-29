@@ -27,10 +27,14 @@
   2. Bổ sung các cột nghiệp vụ cần thiết cho giao diện và quy trình đặt hàng gồm: `role`, `phone`, `address` (bảng `users`); `shipping_address` (bảng `orders`); `image_url`, `description` (bảng `products`).
 - **Điểm AI gợi ý sai / dư thừa so với phạm vi đồ án (bác bỏ):**
   - AI đề xuất tách thêm bảng `carts` (quản lý phiên giỏ hàng) cùng các bảng phụ cho thanh toán và đơn vị vận chuyển. Đề xuất này **dư thừa** vì phạm vi đồ án giới hạn cứng trong **6 bảng**, đồng thời mỗi người dùng chỉ sở hữu một giỏ hàng duy nhất nên việc nối khóa ngoại `user_id` trực tiếp vào `cart_items` như thiết kế hiện tại đã tối ưu và gọn nhẹ hơn.
-  
+docs/erd
   ## AI-02: Kiểm tra chuẩn 3NF (erd-v2) và tạo tài liệu đặc tả bảng (mo-ta-bang.md)
 
 - **Ngày thực hiện:** 10/11/2026 
+- **Người thực hiện:** Nguyễn Minh Khang
+- **Công cụ AI sử dụng:** Gemini
+- **Ngày thực hiện:** 10/11/2026 
+develop
 - **Tác vụ liên quan:** `[DB] ERD` — Hoàn thiện sơ đồ chuẩn 3NF (`erd-v2.png`) và viết đặc tả chi tiết 6 bảng (`docs/database/mo-ta-bang.md`)
 
 ### 1. Câu lệnh (Prompt) đã sử dụng
@@ -53,8 +57,8 @@
   1. Giữ nguyên cột `shipping_address` độc lập trong bảng `orders` thay vì lấy động từ `users.address`, đảm bảo tính toàn vẹn lịch sử giao hàng khi người dùng cập nhật hồ sơ cá nhân.
   2. Tận dụng khung bảng Markdown của AI để trình bày rõ ràng các ràng buộc (`NOT NULL`, `UNIQUE`, `DEFAULT 0` cho `stock`, `DEFAULT 'pending'` cho `orders.status`) và quy tắc khóa ngoại (`ON DELETE RESTRICT` với `order_items` để tránh mất dữ liệu hóa đơn khi xóa sản phẩm), giúp TV2 (Backend) dễ dàng ánh xạ sang code.
 - **Điểm AI gợi ý dư thừa / chưa phù hợp thực tế (đã chỉnh sửa lại):**
+docs/erd
   - AI đề xuất chuyển toàn bộ khóa chính `id` từ `INT` sang `UUID` (`CHAR(36)`) và dùng kiểu `ENUM` cứng trong CSDL cho `orders.status`. Nhóm đã thống nhất **không áp dụng** vì `INT` tự tăng (`AUTO_INCREMENT`) gọn nhẹ, dễ truy vấn và đủ đáp ứng quy mô đồ án 6 bảng; đồng thời dùng `VARCHAR` cho `status` giúp TV2 linh hoạt thêm/sửa trạng thái đơn hàng ở tầng code mà không phải chạy lệnh sửa cấu trúc bảng CSDL.
-
   # AI-03: Khởi tạo Database Migration & Seeder cho hệ thống Book Store
 
 - **Ngày thực hiện:** 11/11/2026
@@ -169,3 +173,50 @@ AI đã hỗ trợ sinh khung mã nguồn cho 8 tệp thuộc tính năng Quản
   - Khắc phục lỗi lồng tên route (`admin.admin.products.*`).
   - Xử lý hiển thị giao diện và đồng bộ các trường dữ liệu (`full_name` ở bảng `users`, `slug` ở bảng `categories`) khi khởi tạo dữ liệu kiểm thử.
 - **Kết quả kiểm thử:** Đã kiểm tra hoạt động ổn định toàn bộ luồng Thêm, Sửa, Đổi trạng thái hiển thị, Upload ảnh và Xóa trên trình duyệt.
+develop
+### [AI-08]
+
+- **Thành viên:** Nguyễn Minh Khang (TV4)
+- **Vai trò:** Thiết kế Cơ sở dữ liệu (CSDL), Migrations & Dữ liệu mẫu (Seeder)
+- **Nhánh Git thực hiện:** `chore/du-lieu-demo`
+
+---
+
+## 1. Thống kê số lượt sử dụng AI
+
+| Giai đoạn | Nội dung công việc chính | Số lượt dùng AI |
+| :--- | :--- | :---: |
+| **Giai đoạn 1** | Phân tích nghiệp vụ, chuẩn hóa lược đồ CSDL 3NF (6 bảng) & thiết kế chỉ mục (Index) | 4 lượt |
+| **Giai đoạn 2** | Viết Migrations, `DatabaseSeeder.php` (5 danh mục, 30 sách, 11 tài khoản, 10 đơn hàng) & sinh ảnh bìa tự động | 5 lượt |
+| **Giai đoạn 3** | Xử lý lỗi kết nối MySQL, đối chiếu dữ liệu phpMyAdmin & soạn thảo tài liệu Chương 3, Mục 5.2 | 4 lượt |
+| **Tổng cộng** | | **13 lượt** |
+
+---
+
+## 2. Nhật ký các lượt sử dụng AI tiêu biểu
+
+1. **Rà soát chuẩn hóa 3NF & tối ưu truy vấn (`migrations`):**
+   - **Mục đích:** Kiểm tra tính toàn vẹn khóa ngoại (`onDelete('cascade')`) giữa 6 bảng (`users`, `categories`, `products`, `cart_items`, `orders`, `order_items`) và đề xuất đánh chỉ mục cho các cột tìm kiếm/lọc thường xuyên (`name`, `category_id`, `is_active`).
+   - **Kết quả:** Hoàn thiện bộ tệp migration đồng bộ, chạy thông suốt lệnh `php artisan migrate:fresh`.
+
+2. **Xây dựng kịch bản dữ liệu mẫu & tạo ảnh bìa tự động (`DatabaseSeeder.php`):**
+   - **Mục đích:** Tạo dữ liệu demo sát thực tế kèm các trường hợp biên để kiểm thử (2 đầu sách hết hàng `stock = 0`, 1 đầu sách tạm ẩn `is_active = false`, 1 tài khoản khách hàng bị khóa `status = 'locked'`, và 10 đơn hàng chia đều 4 trạng thái `pending`, `shipping`, `completed`, `cancelled`).
+   - **Kết quả:** Tích hợp hàm `generateBookCoverImage()` sử dụng thư viện PHP GD để tự động vẽ 30 ảnh bìa (`book-1.jpg` → `book-30.jpg`) phối màu theo từng danh mục vào `storage/app/public/products/`, giúp bất kỳ thành viên nào trong nhóm chạy `php artisan migrate:fresh --seed` cũng có đầy đủ dữ liệu và hình ảnh mà không cần tải thủ công.
+
+3. **Gỡ lỗi môi trường & kiểm chứng dữ liệu (`MySQL / phpMyAdmin`):**
+   - **Mục đích:** Khắc phục lỗi từ chối kết nối `SQLSTATE[HY000] [2002]` khi chạy Seeder trên Windows và đối chiếu toàn bộ bản ghi sau khi nạp.
+   - **Kết quả:** Xác nhận dịch vụ MySQL cổng `3306` hoạt động ổn định, kiểm tra trực tiếp trên phpMyAdmin đủ 5 danh mục, 30 sản phẩm, 11 người dùng, 10 đơn hàng và 18 chi tiết đơn hàng (`order_items`).
+
+4. **Soạn thảo tài liệu kỹ thuật (Chương 3 & Mục 5.2):**
+   - **Mục đích:** Hệ thống hóa phần mô tả công nghệ sử dụng, sơ đồ ERD, từ điển dữ liệu chi tiết từng bảng và các ràng buộc toàn vẹn vào báo cáo chung của nhóm.
+
+---
+
+## 3. Phản tư hiệu quả & Hạn chế của AI
+
+- **Điểm hiệu quả:**
+  - Rút ngắn đáng kể thời gian tạo bộ dữ liệu mẫu tiếng Việt đa dạng, có tính logic cao về giá bán, số lượng tồn kho và tổng tiền từng đơn hàng.
+  - Giải pháp tự động vẽ ảnh bìa bằng PHP GD do AI đề xuất giúp giữ thư mục mã nguồn gọn nhẹ (không phải commit hàng chục tệp ảnh nặng lên Git) nhưng vẫn đảm bảo giao diện web hiển thị đầy đủ hình ảnh.
+- **Hạn chế & Cách khắc phục:**
+  - Ở một số gợi ý ban đầu, AI đặt tên cột chưa trùng khớp với thiết kế thực tế của nhóm (ví dụ dùng `title` thay vì `name`, `total_price` thay vì `total_amount`, hoặc thiếu cột `is_active` được bổ sung ở migration sau).
+  - **Biện pháp kiểm soát:** Luôn mở trực tiếp toàn bộ tệp trong `database/migrations/` để đối chiếu từng tên cột và kiểu dữ liệu trước khi chạy `migrate:fresh --seed`, đồng thời kiểm tra chéo kết quả thực tế trên phpMyAdmin và giao diện web.
