@@ -55,7 +55,8 @@ class AuthController extends Controller
                 ], 200);
             }
 
-            return redirect()->intended(is_array($result) ? ($result['redirect_url'] ?? '/') : '/');
+            $redirectUrl = (Auth::user()->role === 'admin') ? '/admin' : '/';
+            return redirect($redirectUrl);
         } catch (\Exception $e) {
             if ($request->wantsJson()) {
                 return response()->json(['message' => $e->getMessage()], 401);

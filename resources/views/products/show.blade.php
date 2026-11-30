@@ -82,7 +82,11 @@
                     </div>
 
                     <!-- Form Thêm vào giỏ hàng (kết nối TM-05) -->
-                    @if($stock > 0)
+                    @if(auth()->check() && auth()->user()->role === 'admin')
+                        <div class="alert alert-secondary small py-2 mb-4">
+                            Bạn đang đăng nhập bằng tài khoản <strong>Admin</strong> (chế độ chỉ xem, không thể đặt mua).
+                        </div>
+                    @elseif($stock > 0)
                         <form method="POST" action="{{ url('/cart/add') }}" class="mb-4">
                             @csrf
                             <input type="hidden" name="product_id" value="{{ $book->id }}">
