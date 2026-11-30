@@ -3,17 +3,21 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Đặt hàng thành công</title>
+    <title>Chi tiết đơn hàng</title>
     <style>
         body { font-family: Arial, sans-serif; background: #f5f6fa; margin: 0; padding: 30px; color: #2f3640; }
         .card { max-width: 650px; margin: 0 auto; background: #fff; padding: 30px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.07); }
         .success-badge { background: #dff9fb; color: #27ae60; border: 1px solid #badc58; padding: 14px; border-radius: 6px; text-align: center; margin-bottom: 20px; }
-        .success-badge h1 { margin: 0 0 6px 0; font-size: 22px; }
+        .cancelled-badge { background: #ffeaa7; color: #d63031; border: 1px solid #fab1a0; padding: 14px; border-radius: 6px; text-align: center; margin-bottom: 20px; }
+        .success-badge h1, .cancelled-badge h1 { margin: 0 0 6px 0; font-size: 22px; }
         .info-list { list-style: none; padding: 0; margin: 0 0 20px 0; font-size: 14px; line-height: 1.8; }
         table { width: 100%; border-collapse: collapse; font-size: 14px; margin-bottom: 20px; }
         th, td { padding: 10px 6px; border-bottom: 1px solid #eee; text-align: left; }
         .text-right { text-align: right; }
         .btn-home { display: inline-block; background: #2980b9; color: #fff; text-decoration: none; padding: 10px 20px; border-radius: 6px; font-weight: bold; font-size: 14px; }
+        .btn-cancel { display: inline-block; background: #e84118; color: #fff; border: none; padding: 10px 20px; border-radius: 6px; font-weight: bold; font-size: 14px; cursor: pointer; margin-left: 8px; }
+        .btn-cancel:hover { background: #c23616; }
+        .alert-msg { padding: 12px; border-radius: 6px; margin-bottom: 16px; font-size: 14px; text-align: center; background: #ffeaa7; color: #d63031; border: 1px solid #fab1a0; }
     </style>
 </head>
 <body>
@@ -29,8 +33,15 @@
             ];
         @endphp
 
-        <div class="success-badge">
-            <h1>Đặt hàng thành công!</h1>
+        @if(session('success'))
+            <div class="alert-msg">{{ session('success') }}</div>
+        @endif
+        @if(session('error'))
+            <div class="alert-msg">{{ session('error') }}</div>
+        @endif
+
+        <div class="{{ $order->status === 'cancelled' ? 'cancelled-badge' : 'success-badge' }}">
+            <h1>{{ $order->status === 'cancelled' ? 'Đơn hàng đã bị hủy' : 'Đặt hàng thành công!' }}</h1>
             <div>Mã đơn hàng: <strong>#{{ $order->id }}</strong> &bull; Trạng thái: <strong>{{ $trangThai[$order->status] ?? $order->status }}</strong></div>
         </div>
 
@@ -69,6 +80,13 @@
 
         <div style="text-align: center;">
             <a href="{{ url('/') }}" class="btn-home">Tiếp tục mua sắm</a>
+
+            @if($order->status === 'pending')
+                <form action="{{ route('orders.cancel', $order->id) }}" method="POST" style="display: inline;" onsubmit="return confirm('Bạn có chắc chắn muốn hủy đơn hàng #{{ $order->id }} không?');">
+                    @csrf
+                    <button type="submit" class="btn-cancel">Hủy đơn hàng</button>
+                </form>
+            @endif
         </div>
     </div>
 </body>

@@ -6,10 +6,14 @@ use App\Services\ProductService;
 
 use App\Http\Controllers\Admin\CategoryController;
 use App\Http\Controllers\Admin\ProductController;
+use App\Http\Controllers\Admin\OrderController as AdminOrderController;
+use App\Http\Controllers\Admin\UserController as AdminUserController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\CartController;
+use App\Http\Controllers\ProfileController;
 use App\Http\Middleware\CheckAdmin;
+use App\Http\Middleware\PreventAdminPurchase;
 
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
@@ -26,8 +30,7 @@ use Illuminate\Http\Request;
 |
 */
 
-// Giỏ hàng (TM-05)
-Route::middleware('auth')->group(function () {
+Route::middleware(['auth', PreventAdminPurchase::class])->group(function () {
     Route::get('/cart', [CartController::class, 'index'])->name('cart.index');
     Route::post('/cart/add/{id?}', [CartController::class, 'add'])->name('cart.add');
     Route::post('/cart/update/{id}', [CartController::class, 'update'])->name('cart.update');
@@ -102,7 +105,7 @@ Route::post('/login', [AuthController::class, 'login']);
 Route::post('/logout', [AuthController::class, 'logout']);
 
 // Thanh toán & đặt hàng (Customer)
-Route::middleware('auth')->group(function () {
+Route::middleware(['auth', PreventAdminPurchase::class])->group(function () {
     Route::get('/checkout', [OrderController::class, 'create'])->name('checkout.create');
     Route::post('/checkout', [OrderController::class, 'store'])->name('checkout.store');
     Route::get('/checkout/success/{order}', [OrderController::class, 'success'])->name('checkout.success');
@@ -133,6 +136,12 @@ Route::get('/admin', function () {
             <a href="/admin/categories" style="padding: 8px 16px; background: #0d9488; color: white; text-decoration: none; border-radius: 4px;">
                 Quản lý danh mục
             </a>
+            <a href="/admin/orders" style="padding: 8px 16px; background: #d97706; color: white; text-decoration: none; border-radius: 4px;">
+                Quản lý đơn hàng
+            </a>
+            <a href="/admin/users" style="padding: 8px 16px; background: #7c3aed; color: white; text-decoration: none; border-radius: 4px;">
+                Quản lý người dùng
+            </a>
             <a href="/" style="padding: 8px 16px; background: #4b5563; color: white; text-decoration: none; border-radius: 4px;">
                 Về trang chủ
             </a>
@@ -147,14 +156,40 @@ Route::get('/admin', function () {
     </html>';
 })->middleware(['auth', CheckAdmin::class]);
 
-// Quản lý danh mục & sản phẩm (TM-11, TM-12)
+// Quản lý danh mục, sản phẩm, đơn hàng & người dùng (TM-11, TM-12, TM-13, TM-14)
 Route::middleware(['auth', 'admin'])
     ->prefix('admin')
     ->name('admin.')
     ->group(function () {
         Route::resource('categories', CategoryController::class)->except(['show']);
         Route::resource('products', ProductController::class)->except(['show']);
+
+        // TM-13: Quản lý đơn hàng
+        Route::get('orders', [AdminOrderController::class, 'index'])->name('orders.index');
+        Route::get('orders/{id}', [AdminOrderController::class, 'show'])->name('orders.show');
+        Route::patch('orders/{id}/status', [AdminOrderController::class, 'updateStatus'])->name('orders.updateStatus');
+
+        // TM-14: Quản lý người dùng
+        Route::get('users', [AdminUserController::class, 'index'])->name('users.index');
+        Route::patch('users/{id}/role', [AdminUserController::class, 'updateRole'])->name('users.updateRole');
+        Route::patch('users/{id}/toggle-status', [AdminUserController::class, 'toggleStatus'])->name('users.toggleStatus');
     });
+
 Route::get('/layout-mau', function () {
     return view('sample');
 });
+
+// TM-07 & TM-NFR4: Đơn hàng của tôi & Hủy đơn
+Route::middleware(['auth', PreventAdminPurchase::class])->group(function () {
+    Route::get('/orders', [OrderController::class, 'index'])->name('orders.index');
+    Route::get('/orders/{id}', [OrderController::class, 'show'])->name('orders.show');
+    Route::post('/orders/{id}/cancel', [OrderController::class, 'cancel'])->name('orders.cancel');
+});
+
+// TM-08: Hồ sơ cá nhân & Đổi mật khẩu
+Route::middleware('auth')->group(function () {
+    Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
+    Route::put('/profile', [ProfileController::class, 'update'])->name('profile.update');
+    Route::put('/profile/password', [ProfileController::class, 'updatePassword'])->name('profile.password');
+});
+

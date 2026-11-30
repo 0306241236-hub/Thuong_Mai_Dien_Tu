@@ -100,4 +100,63 @@ class AuthServiceTest extends TestCase
             $this->assertFalse(Auth::check());
         }
     }
+
+    /**
+     * Test 3: Đăng ký tài khoản mới thành công và mật khẩu được băm
+     */
+    public function test_register_creates_user_with_hashed_password(): void
+    {
+        $user = $this->authService->register([
+            'name'      => 'Sinh Viên Mới',
+            'full_name' => 'Sinh Viên Mới',
+            'email'     => 'newstudent@example.com',
+            'password'  => 'Password123!',
+        ]);
+
+        $this->assertEquals('newstudent@example.com', $user->email);
+        $this->assertNotEquals('Password123!', $user->password);
+        $this->assertTrue(Hash::check('Password123!', $user->password));
+    }
+    /**
+     * Test 4: Đăng nhập thành công với email và mật khẩu hợp lệ
+     */
+    public function test_login_succeeds_with_valid_credentials(): void
+    {
+        $this->insertUser('validuser@example.com');
+
+        $user = $this->authService->login('validuser@example.com', 'Password123!');
+
+        $this->assertEquals('validuser@example.com', $user->email);
+        $this->assertTrue(Auth::check());
+    }
+
+    /**
+     * Test 5: Đăng nhập thất bại khi sai mật khẩu
+     */
+    public function test_login_fails_with_wrong_password(): void
+    {
+        $this->insertUser('wrongpass@example.com');
+
+        $this->expectException(Exception::class);
+
+        try {
+            $this->authService->login('wrongpass@example.com', 'SaiMatKhau999!');
+        } finally {
+            $this->assertFalse(Auth::check());
+        }
+    }
+
+    /**
+     * Test 6: Đăng xuất xóa trạng thái đăng nhập hiện tại
+     */
+    public function test_logout_clears_authenticated_session(): void
+    {
+        $this->insertUser('logoutuser@example.com');
+        $this->authService->login('logoutuser@example.com', 'Password123!');
+        $this->assertTrue(Auth::check());
+
+        $this->authService->logout();
+
+        $this->assertFalse(Auth::check());
+    }
 }

@@ -146,4 +146,95 @@ class OrderController extends Controller
 
         return view('orders.success', compact('order', 'orderItems'));
     }
+
+    /**
+     * TM-07: Danh sách "Đơn hàng của tôi"
+     */
+    public function index()
+    {
+        $orders = DB::table('orders')
+            ->where('user_id', Auth::id())
+            ->orderByDesc('created_at')
+            ->paginate(10);
+
+        return view('orders.index', compact('orders'));
+    }
+
+    /**
+     * TM-07 & TM-NFR4: Chi tiết đơn hàng của tôi (chặn xem đơn người khác)
+     */
+    public function show($orderId)
+    {
+        $order = DB::table('orders')->where('id', $orderId)->first();
+
+        if (!$order) {
+            abort(404);
+        }
+
+        // TM-NFR4: Chặn người dùng xem đơn của người khác
+        if ($order->user_id !== Auth::id()) {
+            abort(403, 'Bạn không có quyền xem đơn hàng này!');
+        }
+
+        $nameColumn = Schema::hasColumn('products', 'name') ? 'name' : 'title';
+        $orderItemColumns = Schema::getColumnListing('order_items');
+        $priceCol = null;
+
+        foreach (['price', 'unit_price', 'price_at_purchase', 'sale_price'] as $col) {
+            if (in_array($col, $orderItemColumns)) {
+                $priceCol = $col;
+                break;
+            }
+        }
+
+        $orderItems = DB::table('order_items')
+            ->join('products', 'order_items.product_id', '=', 'products.id')
+            ->where('order_items.order_id', $order->id)
+            ->select(
+                'order_items.product_id',
+                'order_items.quantity',
+                "products.{$nameColumn} as product_name",
+                $priceCol ? "order_items.{$priceCol} as item_price" : 'products.price as item_price'
+            )
+            ->get();
+
+        return view('orders.show', compact('order', 'orderItems'));
+    }
+
+    /**
+     * TM-07 & TM-NFR4: Hủy đơn hàng (chỉ chủ đơn & trạng thái pending, tự hoàn tồn kho)
+     */
+    public function cancel($orderId)
+    {
+        $order = DB::table('orders')->where('id', $orderId)->first();
+
+        if (!$order) {
+            abort(404);
+        }
+
+        if ($order->user_id !== Auth::id()) {
+            abort(403, 'Bạn không có quyền thao tác trên đơn hàng này!');
+        }
+
+        if ($order->status !== 'pending') {
+            return back()->with('error', 'Chỉ có thể hủy đơn hàng khi đang ở trạng thái Chờ xác nhận!');
+        }
+
+        DB::transaction(function () use ($order) {
+            DB::table('orders')->where('id', $order->id)->update([
+                'status'     => 'cancelled',
+                'updated_at' => now(),
+            ]);
+
+            // Hoàn lại tồn kho sản phẩm nếu có cột stock
+            if (Schema::hasColumn('products', 'stock')) {
+                $items = DB::table('order_items')->where('order_id', $order->id)->get();
+                foreach ($items as $item) {
+                    DB::table('products')->where('id', $item->product_id)->increment('stock', $item->quantity);
+                }
+            }
+        });
+
+        return back()->with('success', 'Đã hủy đơn hàng #' . $order->id . ' thành công!');
+    }
 }

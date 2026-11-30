@@ -5,7 +5,12 @@
             <span>Nhà sách trực tuyến dành cho sinh viên</span>
             <div>
                 @auth
-                    <span class="me-2">Xin chào, <strong class="text-dark">{{ Auth::user()->full_name ?? Auth::user()->name }}</strong></span>
+                    <span class="me-2">
+                        Xin chào, 
+                        <a href="{{ route('profile.edit') }}" class="text-dark fw-bold text-decoration-underline" title="Xem hồ sơ cá nhân">
+                            {{ Auth::user()->full_name ?? Auth::user()->name }}
+                        </a>
+                    </span>
                     <form action="{{ url('/logout') }}" method="POST" class="d-inline">
                         @csrf
                         <button type="submit" class="btn btn-link btn-sm text-secondary text-decoration-none p-0">Đăng xuất</button>
@@ -46,11 +51,26 @@
                             Danh mục sách
                         </a>
                     </li>
-                    <li class="nav-item">
-                        <a class="nav-link px-1 {{ request()->is('cart*') ? 'active fw-semibold text-dark border-bottom border-2 border-dark' : 'text-secondary' }}" href="{{ url('/cart') }}">
-                            Giỏ hàng ({{ session('cart') ? count(session('cart')) : 0 }})
-                        </a>
-                    </li>
+                    @if(!auth()->check() || auth()->user()->role !== 'admin')
+                        @php
+                            $cartCount = auth()->check()
+                                ? \Illuminate\Support\Facades\DB::table('cart_items')->where('user_id', auth()->id())->sum('quantity')
+                                : (session('cart') ? count(session('cart')) : 0);
+                        @endphp
+                        <li class="nav-item">
+                            <a class="nav-link px-1 {{ request()->is('cart*') ? 'active fw-semibold text-dark border-bottom border-2 border-dark' : 'text-secondary' }}" href="{{ url('/cart') }}">
+                                Giỏ hàng ({{ $cartCount }})
+                            </a>
+                        </li>
+                    @endif
+
+                    @if(auth()->check() && auth()->user()->role !== 'admin')
+                        <li class="nav-item">
+                            <a class="nav-link px-1 {{ request()->is('orders*') ? 'active fw-semibold text-dark border-bottom border-2 border-dark' : 'text-secondary' }}" href="{{ route('orders.index') }}">
+                                Đơn hàng của tôi
+                            </a>
+                        </li>
+                    @endif
                     <li class="nav-item">
                         <a class="nav-link px-1 {{ request()->is('admin*') ? 'active fw-semibold text-dark border-bottom border-2 border-dark' : 'text-secondary' }}" href="{{ url('/admin') }}">
                             Quản trị
